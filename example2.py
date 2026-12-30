@@ -1,67 +1,73 @@
-## Integrate our code OpenAI API
+"""Chain three prompts: who is this person -> when were they born -> what happened then."""
 import os
-from constants import openai_key
-from langchain.llms import OpenAI
-from langchain import PromptTemplate
-from langchain.chains import LLMChain
-
-from langchain.memory import ConversationBufferMemory
-
-from langchain.chains import SequentialChain
 
 import streamlit as st
+from dotenv import load_dotenv
+from langchain.chains import LLMChain, SequentialChain
+from langchain.memory import ConversationBufferMemory
+from langchain_core.prompts import PromptTemplate
+from langchain_openai import ChatOpenAI
 
-os.environ["OPENAI_API_KEY"]=openai_key
+load_dotenv()
 
-# streamlit framework
+st.title("Celebrity Search Results")
 
-st.title('Celebrity Search Results')
-input_text=st.text_input("Search the topic u want")
+if not os.getenv("OPENAI_API_KEY"):
+    st.error("OPENAI_API_KEY is not set. Add it to a .env file or your environment.")
+    st.stop()
 
-# Prompt Templates
+input_text = st.text_input("Search the celebrity you want")
 
-first_input_prompt=PromptTemplate(
-    input_variables=['name'],
-    template="Tell me about celebrity {name}"
+llm = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-6-luna"))
+
+# Memory: one buffer per step
+person_memory = ConversationBufferMemory(input_key="name", memory_key="chat_history")
+dob_memory = ConversationBufferMemory(input_key="person", memory_key="chat_history")
+descr_memory = ConversationBufferMemory(input_key="dob", memory_key="description_history")
+
+# Step 1: who is this person?
+first_input_prompt = PromptTemplate(
+    input_variables=["name"],
+    template="Tell me about celebrity {name}",
+)
+chain = LLMChain(
+    llm=llm, prompt=first_input_prompt, verbose=True, output_key="person", memory=person_memory
 )
 
-# Memory
-
-person_memory = ConversationBufferMemory(input_key='name', memory_key='chat_history')
-dob_memory = ConversationBufferMemory(input_key='person', memory_key='chat_history')
-descr_memory = ConversationBufferMemory(input_key='dob', memory_key='description_history')
-
-## OPENAI LLMS
-llm=OpenAI(temperature=0.8)
-chain=LLMChain(
-    llm=llm,prompt=first_input_prompt,verbose=True,output_key='person',memory=person_memory)
-
-# Prompt Templates
-
-second_input_prompt=PromptTemplate(
-    input_variables=['person'],
-    template="when was {person} born"
+# Step 2: when were they born?
+second_input_prompt = PromptTemplate(
+    input_variables=["person"],
+    template="When was this person born? Answer with the date only.\n\n{person}",
+)
+chain2 = LLMChain(
+    llm=llm, prompt=second_input_prompt, verbose=True, output_key="dob", memory=dob_memory
 )
 
-chain2=LLMChain(
-    llm=llm,prompt=second_input_prompt,verbose=True,output_key='dob',memory=dob_memory)
-# Prompt Templates
-
-third_input_prompt=PromptTemplate(
-    input_variables=['dob'],
-    template="Mention 5 major events happened around {dob} in the world"
+# Step 3: what else happened around that date?
+third_input_prompt = PromptTemplate(
+    input_variables=["dob"],
+    template="Mention 5 major events that happened around {dob} in the world",
 )
-chain3=LLMChain(llm=llm,prompt=third_input_prompt,verbose=True,output_key='description',memory=descr_memory)
-parent_chain=SequentialChain(
-    chains=[chain,chain2,chain3],input_variables=['name'],output_variables=['person','dob','description'],verbose=True)
+chain3 = LLMChain(
+    llm=llm, prompt=third_input_prompt, verbose=True, output_key="description", memory=descr_memory
+)
 
-
+parent_chain = SequentialChain(
+    chains=[chain, chain2, chain3],
+    input_variables=["name"],
+    output_variables=["person", "dob", "description"],
+    verbose=True,
+)
 
 if input_text:
-    st.write(parent_chain({'name':input_text}))
+    result = parent_chain.invoke({"name": input_text})
 
-    with st.expander('Person Name'): 
-        st.info(person_memory.buffer)
+    st.subheader(result["name"])
+    st.write(result["person"])
+    st.write("**Born:**", result["dob"])
 
-    with st.expander('Major Events'): 
-        st.info(descr_memory.buffer)
+    with st.expander("Major Events"):
+        st.info(result["description"])
+
+    with st.expander("Conversation memory"):
+        st.text(person_memory.buffer)

@@ -1,21 +1,21 @@
-## Integrate our code OpenAI API
+"""Ask OpenAI a question from a small Streamlit page."""
 import os
-from constants import openai_key
-from langchain.llms import OpenAI
 
 import streamlit as st
+from dotenv import load_dotenv
+from langchain_openai import ChatOpenAI
 
-os.environ["OPENAI_API_KEY"]=openai_key
+load_dotenv()
 
-# streamlit framework
+st.title("LangChain Demo With OpenAI API")
 
-st.title('Langchain Demo With OPENAI API')
-input_text=st.text_input("Search the topic u want")
+if not os.getenv("OPENAI_API_KEY"):
+    st.error("OPENAI_API_KEY is not set. Add it to a .env file or your environment.")
+    st.stop()
 
-## OPENAI LLMS
-llm=OpenAI(temperature=0.8)
+input_text = st.text_input("Search the topic you want")
 
-
+llm = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-6-luna"))
 
 if input_text:
-    st.write(llm(input_text))
+    st.write(llm.invoke(input_text).content)
