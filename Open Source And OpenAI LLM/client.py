@@ -1,27 +1,36 @@
+"""Streamlit front end for the LangServe API in app.py (start app.py first)."""
+import os
+
 import requests
 import streamlit as st
 
-def get_openai_response(input_text):
-    response=requests.post("http://localhost:8000/essay/invoke",
-    json={'input':{'topic':input_text}})
+API_URL = os.getenv("API_URL", "http://localhost:8000")
 
-    return response.json()['output']['content']
 
-def get_ollama_response(input_text):
-    response=requests.post(
-    "http://localhost:8000/poem/invoke",
-    json={'input':{'topic':input_text}})
+def call_api(path, topic):
+    response = requests.post(
+        f"{API_URL}/{path}/invoke", json={"input": {"topic": topic}}, timeout=120
+    )
+    response.raise_for_status()
+    return response.json()["output"]
 
-    return response.json()['output']
 
-    ## streamlit framework
+def get_openai_response(topic):
+    return call_api("essay", topic)["content"]  # chat models return a message
 
-st.title('Langchain Demo With LLAMA2 API')
-input_text=st.text_input("Write an essay on")
-input_text1=st.text_input("Write a poem on")
 
-if input_text:
-    st.write(get_openai_response(input_text))
+def get_ollama_response(topic):
+    return call_api("poem", topic)  # plain LLMs return a string
 
-if input_text1:
-    st.write(get_ollama_response(input_text1))
+
+st.title("LangChain Demo With OpenAI And Llama 2")
+essay_topic = st.text_input("Write an essay on")
+poem_topic = st.text_input("Write a poem on")
+
+try:
+    if essay_topic:
+        st.write(get_openai_response(essay_topic))
+    if poem_topic:
+        st.write(get_ollama_response(poem_topic))
+except requests.RequestException as error:
+    st.error(f"Could not get an answer from {API_URL}. Is app.py running? ({error})")
