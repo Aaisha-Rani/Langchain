@@ -1,34 +1,35 @@
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
+"""Q&A chatbot that uses an OpenAI model."""
+import os
 
 import streamlit as st
-import os
 from dotenv import load_dotenv
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
 
-os.environ["OPENAI_API_KEY"]=os.getenv("OPENAI_API_KEY")
-## Langmith tracking
-os.environ["LANGCHAIN_TRACING_V2"]="true"
-os.environ["LANGCHAIN_API_KEY"]=os.getenv("LANGCHAIN_API_KEY")
+load_dotenv()
 
-## Prompt Template
+# LangSmith tracing is optional: it is only switched on when a key is present
+if os.getenv("LANGCHAIN_API_KEY"):
+    os.environ["LANGCHAIN_TRACING_V2"] = "true"
 
-prompt=ChatPromptTemplate.from_messages(
+prompt = ChatPromptTemplate.from_messages(
     [
-        ("system","You are a helpful assistant. Please response to the user queries"),
-        ("user","Question:{question}")
+        ("system", "You are a helpful assistant. Please respond to the user queries"),
+        ("user", "Question: {question}"),
     ]
 )
 
-## streamlit framework
+st.title("LangChain Demo With OpenAI API")
 
-st.title('Langchain Demo With OPENAI API')
-input_text=st.text_input("Search the topic u want")
+if not os.getenv("OPENAI_API_KEY"):
+    st.error("OPENAI_API_KEY is not set. Add it to a .env file or your environment.")
+    st.stop()
 
-# openAI LLm 
-llm=ChatOpenAI(model="gpt-3.5-turbo")
-output_parser=StrOutputParser()
-chain=prompt|llm|output_parser
+input_text = st.text_input("Search the topic you want")
+
+llm = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-6-luna"))
+chain = prompt | llm | StrOutputParser()
 
 if input_text:
-    st.write(chain.invoke({'question':input_text}))
+    st.write(chain.invoke({"question": input_text}))

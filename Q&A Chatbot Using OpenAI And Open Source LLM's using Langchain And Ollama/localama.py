@@ -1,33 +1,30 @@
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-from langchain_community.llms import Ollama
-import streamlit as st
+"""Q&A chatbot that runs Llama 2 on your own machine through Ollama."""
 import os
+
+import streamlit as st
 from dotenv import load_dotenv
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_ollama import OllamaLLM
 
 load_dotenv()
 
-os.environ["LANGCHAIN_TRACING_V2"]="true"
-os.environ["LANGCHAIN_API_KEY"]=os.getenv("LANGCHAIN_API_KEY")
+# LangSmith tracing is optional: it is only switched on when a key is present
+if os.getenv("LANGCHAIN_API_KEY"):
+    os.environ["LANGCHAIN_TRACING_V2"] = "true"
 
-## Prompt Template
-
-prompt=ChatPromptTemplate.from_messages(
+prompt = ChatPromptTemplate.from_messages(
     [
-        ("system","You are a helpful assistant. Please response to the user queries"),
-        ("user","Question:{question}")
+        ("system", "You are a helpful assistant. Please respond to the user queries"),
+        ("user", "Question: {question}"),
     ]
 )
-## streamlit framework
 
-st.title('Langchain Demo With LLAMA2 API')
-input_text=st.text_input("Search the topic u want")
+st.title("LangChain Demo With Llama 2")
+input_text = st.text_input("Search the topic you want")
 
-# ollama LLAma2 LLm 
-llm=Ollama(model="llama2")
-output_parser=StrOutputParser()
-chain=prompt|llm|output_parser
+llm = OllamaLLM(model=os.getenv("OLLAMA_MODEL", "llama2"))
+chain = prompt | llm | StrOutputParser()
 
 if input_text:
-    st.write(chain.invoke({"question":input_text}))
+    st.write(chain.invoke({"question": input_text}))
